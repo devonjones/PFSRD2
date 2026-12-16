@@ -121,15 +121,17 @@ git diff <file>             # Review specific changes
 
 **Check a completed run, not a mid-run snapshot.** A file can be written more than once in a single run (see below), so `git diff` while the parser is still going shows an intermediate state that is not the result.
 
-### Reprints: the newer AoN ID overrides
+### Reprints: the most recent printing wins
 
-When the same creature or item is reprinted in a different book, Archives of Nethys publishes a **new object with a new, higher `aonid`** instead of editing the old one. The newer object is **meant to supersede** the lower ID.
+When the same creature or item is reprinted in a different book, Archives of Nethys publishes a **new object with a new `aonid`** instead of editing the old one, and links the old page to it as its "more recent version". The newer printing is **meant to supersede** the older one.
 
-The usual shape: a monster debuts in an adventure path, then a permanent version lands later in a bestiary or Monster Core — so the bestiary object has the higher ID and wins. It also happens the other way round (Boggard Scout is in Monster Core, 2024, ID 2856, and again in *Dawn of the Frogs*, 2025, ID 4000). The rule is **newer ID wins**, not "bestiary wins".
+The rule (Devon, 2026-12-16) is **the most recent Paizo printing wins**: the version whose source book has the later date, counting an errata date where there is one. Usually that is also the higher ID (a monster debuts in an adventure path, then lands in a bestiary or Monster Core), but not always: Vargouille and Grick's newer printings in *Crown of the Kobold King* have the lower IDs (2186, 2182). It also happens the other way round from the usual shape (Boggard Scout is in Monster Core, 2024, ID 2856, and again in *Dawn of the Frogs*, 2025, ID 4000). So it is neither "bestiary wins" nor "higher ID wins".
+
+For creatures and NPCs, `supersede_pass` enforces this (`PFSRD2-Parser-0o6y`): a page whose "more recent version" link points at a later printing is parsed and validated but not written. Other content types still rely on write order until `PFSRD2-Parser-jdit` lands.
 
 Consequences when reading a diff:
 
-- **Two AoN pages writing the same output filename is designed behaviour, not a collision.** Both copies end up holding the newest object. That is correct.
+- **Two AoN pages writing the same output filename is designed behaviour, not a collision.** Both copies end up holding the most recent printing. That is correct.
 - **A file's directory names the book whose page produced the filename, not the book the surviving object came from.** `monsters/monster_core/boggard_scout.json` legitimately contains an object whose first source is *Dawn of the Frogs*. That mismatch is the override working.
 - Do not file this as non-determinism or data corruption. It has been reported as a bug twice and closed twice (`PFSRD2-Parser-q389`).
 
