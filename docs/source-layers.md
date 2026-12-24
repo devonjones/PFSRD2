@@ -36,36 +36,37 @@ What exists, and stays:
 
 So reconcile pairs by game-id and nothing else. Its pairing check is new, small and reads the two source layers, never pfsrd2-data:
 - every corpus record must have an AoN record with the same game-id (after resolving `game_id_aliases.json`), or an `identity.unmatched` entry;
-- anything else fails the run, including a corpus record that only shares a name and level with an AoN record.
+- anything else fails the run, including a corpus record that only shares a name and level with an AoN record;
+- the set of paired game-ids per book is checked in, and a run that loses a pair fails. Without that, a corpus record that vanishes would leave its AoN twin to pass through as single-source.
 
 `is_miss` cannot be this check. It was written for today's overwrite model: it passes a block already published as corpus-only, and a same-name, same-level reprint, because `convert_book` vetted both before writing to pfsrd2-data. It keeps its job, which is generating aliases.
 
-**The published game-id is the AoN id** whenever an AoN record exists, because that is what `identity_pass` already gives both sides. A corpus-only record keeps its corpus id. Print winning a field, including `name`, never re-ids a record: ids stay stable, and the vanished-id check (`pf2_check_game_ids --before`) keeps its meaning. Example: after PFSRD2-Web #83, AoN 5031 is `Jack-o'-Lantern` (print's heading, Feybound p124). The corpus has `Jack-O’-Lantern`, title-cased from the caps stat-block heading (a wk2s converter bug). Pairing them needs one `identity.name` entry, or a fix to the converter's title-casing.
+**The published game-id is the AoN id** whenever an AoN record exists. A corpus-only record keeps its corpus id. Print winning a field, including `name`, never re-ids a record: ids stay stable, and the vanished-id check (`pf2_check_game_ids --before`) keeps its meaning. Example: after PFSRD2-Web #83, AoN 5031 is `Jack-o'-Lantern` (print's heading, Feybound p124). The corpus has `Jack-O’-Lantern`, title-cased from the caps stat-block heading (a wk2s converter bug). Pairing them needs one `identity.name` entry, or a fix to the converter's title-casing.
 
-**Book and printing data** come from the corpus `printings.tsv`. The columns reconcile uses are `code`, `aon_source` and `pdf_vs_aon_errata` (`book_meta` reads only the first two today). No new table. An AoN record's book is the one for its `sources[0]`, the same source its game-id hashes.
+**Book and printing data** come from the corpus `printings.tsv`. The columns reconcile uses are `code`, `aon_source` and `pdf_vs_aon_errata` (`book_meta` reads only the first two today). No new table. A pair's book is the corpus record's `corpus.book`, not the AoN source: one AoN source can map to two `printings.tsv` rows (Guns & Gears, Dark Archive).
 
 ## 2. Reconcile rules: which value wins
 
 Applied per field of a paired record:
 
-1. **A ruling in the ledger** for this record and field.
-   - Its shape is the existing corpus_divergences entry (`id`, `book`, `creature`, `field`, `printed`, `aon`, `encoding`, `evidence`) plus `chosen` (`aon` or `corpus`) and `class`.
-   - It is stale, and the run fails, when either source value, rendered in the entry's `encoding`, no longer equals the `printed`/`aon` it was written against. A ruling no record and path uses also fails the run.
-   - The existing entries are evidence of differences, not rulings yet: each gets `chosen` when it is first used, and is checked then.
+1. **A ruling in the ledger** for this record and path.
+   - Its shape: the existing corpus_divergences entry fields (`id`, `book`, `creature`, `evidence`) plus `path` (row syntax), `aon` and `corpus` as the parsed JSON values it was written against, `chosen` (`aon` or `corpus`) and `class`.
+   - It is stale, and the run fails, when either source value no longer equals the one stored. A ruling no record and path uses also fails the run.
+   - The existing entries store markup and a prose `encoding`, so they can't be compared directly. They are evidence, not rulings: each is rewritten into this shape when it is first used.
 2. **Print wins over AoN** (Devon 2026-12-22: "when in doubt, we want to be accurate with the book ahead of AoN").
 3. **Unless AoN carries newer errata.** When `printings.tsv` says AoN has errata our PDF lacks (`pdf_vs_aon_errata`), AoN wins on a disagreeing field and the row is reported.
    - `pdf_vs_aon_errata` is filled for every book on AoN: 40 say "AoN lists no errata", 7 "unknown: no PDF date", the rest give a PDF date. It is free text, so reconcile accepts only known forms and fails on any other. For the 7 unknowns, see question 1.
 4. **Link targets come from AoN.** The corpus also carries links, saving throws and damage, so these are compared like any other field. Only a link's target (`game-obj`, `aonid`) is taken from AoN, because the corpus resolves its targets against AoN anyway.
-5. **Expansions:** print sometimes abbreviates where AoN writes the text out in full. An expansion is recognised only by a closed list of patterns, starting with a print text of the form `As <creature>.` or `As <creature>, but …`. On a match, AoN's text is used, and the `but …` override must appear in it or the row is a dispute. Any other text difference is a dispute.
+5. **Expansions:** print sometimes abbreviates where AoN writes the text out in full. An expansion is recognised only by a closed list of patterns, starting with a print text of exactly `As <creature>.`, where AoN's text is used. Any other text difference, including `As <creature>, but …`, is a dispute.
 
 **Every difference is a report row; nothing is resolved silently.** That includes a field present on one side only: AoN filling content the converter dropped (e.g. Feybound's missing Cantrips lists) is a row, not a quiet merge.
 
-One row type serves both the report and any later in-record use: `{game-id, path, aon, corpus, chosen, rule, class}`.
+One row type serves both the report and any later in-record use: `{game-id, path, aon, corpus, chosen, rule, ruling, class}`.
 - `aon` and `corpus` are `null` when absent.
-- `chosen` is `aon` or `corpus`. `rule` is 1–5, and `ruling` is the ledger id when the rule is 1.
-- `path` names list elements by name and occurrence, not by index, e.g. `defense.automatic_abilities[Wild Gaze].text` or `offense.offensive_actions[Melee#2]`, because abilities and spells reorder and names repeat. Elements pair by the AoN side's name, so a disputed name is still one row.
+- `chosen` is `aon` or `corpus`. `rule` is 1–5; `ruling` is the ledger id when the rule is 1 and `null` otherwise.
+- `path` names list elements by name and occurrence, not by index, e.g. `defense.automatic_abilities[Wild Gaze].text` or `offense.offensive_actions[Melee#2]`, because abilities and spells reorder and names repeat. Elements pair by name after normalisation. An element with no partner is a one-sided row under its own side's name, so a name dispute (AoN 5080 `FFocus Gaze` vs corpus `Focus Gaze`) shows as two rows until a ruling joins them.
 - `class` is one of `converter_bug | aon_error | real_difference | unknown`. Rulings and known patterns set it.
-- **Ratchet:** each book's `unknown` rows are checked in as `(game-id, path, aon, corpus)` tuples. A run that produces a tuple not in the set fails, even if it also removes one. This is how a converter regression surfaces.
+- **Ratchet:** each book's whole report is checked in as `(game-id, path, aon, corpus, class)` tuples. A run that produces a tuple not in the set fails, even if it also removes one. Rulings and patterns only label rows; they can't hide a new one. This is how a converter regression surfaces.
 
 **Normalisation is for comparison only** and is a closed list: curly versus straight quotes, and en-dash, minus and hyphen. All 53 punctuation rows in the Feybound data are one of these. The published value is the winning source's text, unnormalised.
 
@@ -79,7 +80,7 @@ One row type serves both the report and any later in-record use: `{game-id, path
 
 - Source layers: `pfsrd2-data-aon` and `pfsrd2-data-corpus`, private. The corpus layer holds structured data derived from the books; the corpus markdown, PDFs and dump repos never go in it.
 - Reconcile code: PFSRD2-Parser, which already holds universal/, the schemas and `identity_pass`. Its ledger stays `overrides/corpus_divergences.json`.
-- `convert_book` today skips every corpus block that has an AoN twin (`full-present`), since the AoN record wins in pfsrd2-data. For reconcile it must write those blocks to the corpus layer too, or there is nothing to compare. This is the first implementation PR's parser change.
+- `convert_book` today leaves every AoN-twinned block out: `full-present`, blocks whose id is an alias (`_aliased_row`, e.g. Boggard Scout) and same-name-and-level matches sent to review (`existing_match`). For reconcile it must write all of them to the corpus layer, or there is nothing to compare. Alias generation (`corpus_aliases`) must also read the AoN layer, since reconciled records in pfsrd2-data carry `corpus`. This is the first implementation PR's parser change.
 - Superrepo wiring of the two new repos (checkout plus dir.conf paths): the first implementation PR, not this note.
 
 ## 5. Transition
@@ -87,11 +88,11 @@ One row type serves both the report and any later in-record use: `{game-id, path
 - **Single-source records pass through unchanged**, and that is tested: output equals input, byte for byte. Most of pfsrd2-data today is AoN-only.
 - **Determinism is tested:** two runs over the same inputs give identical output and an identical report.
 - **Corpus records already in pfsrd2-data** (e.g. 51 in monsters/feybound) move to pfsrd2-data-corpus. Where a reconciled path differs, it is a removal from pfsrd2-data and waits for phase 2 (pfsrd2-hnky).
-- **Failure cases are tested,** one each: an unpaired corpus record, a stale ruling, an unused ruling, an unknown errata form, and a new `unknown` row. Each must fail the run.
-- **Acceptance test: the held Feybound overlap (50 pairs + 5031).** The first implementation PR ports 9orl's `compare.py` into reconcile's comparison, so its 754 rows become the first fixture. The test passes when:
+- **Failure cases are tested,** one each: an unpaired corpus record, a lost pair, a stale ruling, an unused ruling, an unknown errata form, and a new report tuple. Each must fail the run.
+- **Acceptance test: the held Feybound overlap (50 pairs + 5031).** The first implementation PR checks in its inputs privately (both sides' JSON for the 51 records, as of pfsrd2-data 0e10396 and a parse of pfsrd2-web at the merged Web #82/#83). It also ports 9orl's `compare.py`, without its `NOISE` list, which drops links: so its 754 rows plus new link rows form the first fixture. The test passes when:
   - the pairing check passes;
   - each of the 754 rows maps by `(game-id, path)` to a report row, or is listed in the PR as fixed since (Web #82, wk2s fixes) or removed by normalisation;
-  - every `unknown` row in the report was reviewed and checked in by hand. An empty checked-in set does not count as a pass.
+  - every row in the report was reviewed and its tuple checked in by hand.
   The comparison (`REPORT.md`, `rows.json`, `compare.py`) is at `~/.cache/9orl-orphne/diff` on ares, as noted on the bead. It moves into the reconcile tests, privately.
 
 ## 6. Order
