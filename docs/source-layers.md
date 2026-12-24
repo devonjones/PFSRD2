@@ -56,7 +56,7 @@ Applied per field of a paired record:
 2. **Print wins over AoN** (Devon 2026-12-22: "when in doubt, we want to be accurate with the book ahead of AoN").
 3. **Unless AoN carries newer errata.** When `printings.tsv` says AoN has errata our PDF lacks (`pdf_vs_aon_errata`), AoN wins on a disagreeing field and the row is reported.
    - `pdf_vs_aon_errata` is filled for every book on AoN: 40 say "AoN lists no errata", 7 "unknown: no PDF date", the rest give a PDF date. It is free text, so reconcile accepts only known forms and fails on any other. For the 7 unknowns, see question 1.
-4. **Link targets come from AoN.** The corpus also carries links, saving throws and damage, so these are compared like any other field. Only a link's target (`game-obj`, `aonid`) is taken from AoN, because the corpus resolves its targets against AoN anyway.
+4. **Link targets come from AoN.** The corpus also carries links, saving throws and damage, so these are compared like any other field. A field's links are compared as one value (its list of link targets), not key by key. Only a link's target (`game-obj`, `aonid`) is taken from AoN, because the corpus resolves its targets against AoN anyway.
 5. **Expansions:** print sometimes abbreviates where AoN writes the text out in full. An expansion is recognised only by a closed list of patterns, starting with a print text of exactly `As <creature>.`, where AoN's text is used. Any other text difference, including `As <creature>, but …`, is a dispute.
 
 **Every difference is a report row; nothing is resolved silently.** That includes a field present on one side only: AoN filling content the converter dropped (e.g. Feybound's missing Cantrips lists) is a row, not a quiet merge.
@@ -88,12 +88,12 @@ One row type serves both the report and any later in-record use: `{game-id, path
 - **Single-source records pass through unchanged**, and that is tested: output equals input, byte for byte. Most of pfsrd2-data today is AoN-only.
 - **Determinism is tested:** two runs over the same inputs give identical output and an identical report.
 - **Corpus records already in pfsrd2-data** (e.g. 51 in monsters/feybound) move to pfsrd2-data-corpus. Where a reconciled path differs, it is a removal from pfsrd2-data and waits for phase 2 (pfsrd2-hnky).
-- **Failure cases are tested,** one each: an unpaired corpus record, a changed pair set, a stale ruling, an unused ruling, an unknown errata form, and a new report tuple. Each must fail the run.
-- **Acceptance test: the held Feybound overlap (50 pairs + 5031).** The first implementation PR checks in its inputs privately (both sides' JSON for the 51 records, as of pfsrd2-data 0e10396 and a parse of pfsrd2-web at the merged Web #82/#83). It also ports 9orl's `compare.py`. Its `NOISE` list drops links; the port instead compares each field's links as one value (its list of link targets), not key by key, so a field gains at most one link row. The 754 rows plus those link rows form the first fixture. The test passes when:
+- **Failure cases are tested,** one each: an unpaired corpus record, a stale ruling, an unused ruling and an unknown errata form; and, for both the pair set and the report, one new entry and one lost entry. Each must fail the run.
+- **Acceptance test: the held Feybound overlap (50 pairs + 5031).** The first implementation PR checks in its inputs privately (both sides' JSON for the 51 records, as of pfsrd2-data 0e10396 and a parse of pfsrd2-web at the merged Web #82/#83). Reconcile's own comparison is checked against 9orl's `rows.json`: its 754 rows are the first fixture. 9orl's `compare.py` dropped links, so link rows (at most one per field, rule 4) are new. The test passes when:
   - the pairing check passes;
   - each of the 754 rows maps by `(game-id, path)` to a report row, or is listed in the PR as fixed since (Web #82, wk2s fixes) or removed by normalisation;
-  - every row is classed by a ruling, a pattern or by hand, and the set is checked in. No row is left `unknown` without a hand review.
-  The comparison (`REPORT.md`, `rows.json`, `compare.py`) is at `~/.cache/9orl-orphne/diff` on ares, as noted on the bead. It moves into the reconcile tests, privately.
+  - every row is classed by a ruling or a pattern (a hand decision is written as a ruling), and the set is checked in. No row is left `unknown` without a hand review.
+  The comparison (`REPORT.md`, `rows.json`, `compare.py`, `pairs.py`) is at `~/.cache/9orl-orphne/diff` on ares, as noted on the bead. It moves into the reconcile tests, privately.
 
 ## 6. Order
 
