@@ -113,7 +113,7 @@ When a file has multiple independent changes (hunks), use hunk mode to match per
 # e.g., 1 access hunk + 4 usage hunks
 ../PFSRD2-Parser/bin/git_diff_filter --hunk -2 +10 access:5 --hunk -1 +5 usage:3 --hunk-count 5
 
-# Stage them
+# Stage them, only when the user asks: they review and stage pfsrd2-data changes themselves
 ../PFSRD2-Parser/bin/git_diff_filter --hunk -1 +5 usage:3 --hunk-count 4 | xargs git add
 ```
 
