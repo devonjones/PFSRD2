@@ -1,3 +1,8 @@
+---
+name: rebuild-enrichment
+description: "Use this skill when the user wants to rebuild the enrichment database, re-run parsers with enrichment, or do a full data reload. Triggers on: 'rebuild enrichment', 'reload data', 'blow away enrichment', 're-enrich', 'full rebuild', 'repopulate enrichment'."
+---
+
 # Rebuild Enrichment
 
 Use this skill when the user wants to rebuild the enrichment database, re-run parsers with enrichment, or do a full data reload. Triggers on: "rebuild enrichment", "reload data", "blow away enrichment", "re-enrich", "full rebuild", "repopulate enrichment".
