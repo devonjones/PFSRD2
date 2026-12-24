@@ -24,8 +24,12 @@ Run every command from `PFSRD2-Parser/`: pyenv picks the interpreter from its `.
 
 Write logs to disk, not `/tmp`: `/tmp` is RAM-backed.
 
+Every command here writes the live stores under `~/.pfsrd2`, which scripts open only with `PFSRD2_LIVE_STORES=1` set (`PFSRD2-Parser/docs/enrichment-process.md`). An export does not outlive its shell, so start each block you run with `export PFSRD2_LIVE_STORES=1`. Back up `~/.pfsrd2` before step 0.
+
 ```bash
 cd /home/devon/MasterworkTools/pfsrd2/PFSRD2-Parser
+
+export PFSRD2_LIVE_STORES=1
 
 # 0. Delete enrichment DB (llm_cache.db is preserved)
 rm -f ~/.pfsrd2/enrichment.db
@@ -42,9 +46,11 @@ When clearing files by glob, use `find <dir> -name '<glob>' -delete`, not `rm <g
 First parser run inserts raw ability records and creature links. Use `--no-enrich` to skip inline regex enrichment — classification needs creature links first.
 
 ```bash
-# Dependents in parallel — WAL mode handles concurrent writes
-# families first: it reloads pfsrd2.db's monster_families, which creatures and NPCs embed
-bin/pf2_run_monster_families.sh --no-enrich
+# families first: it reloads pfsrd2.db's monster_families, which creatures and NPCs embed;
+# stop on any failure, or they embed stale families
+bin/pf2_run_monster_families.sh --no-enrich || exit 1
+test ! -e bin/errors.pf2.monster_family.log || exit 1
+# then the dependents in parallel: WAL mode handles concurrent writes
 bin/pf2_run_creatures.sh --no-enrich &
 bin/pf2_run_npcs.sh --no-enrich &
 bin/pf2_run_monster_templates.sh --no-enrich &
@@ -91,8 +97,11 @@ bin/pf2_seed_change_overrides
 Inline enrichment handles regex enrichment automatically. This run merges classification, UMA, and LLM enrichment from the DB plus self-enriches any remaining gaps.
 
 ```bash
-# families first: it reloads pfsrd2.db's monster_families, which creatures and NPCs embed
-bin/pf2_run_monster_families.sh
+# families first: it reloads pfsrd2.db's monster_families, which creatures and NPCs embed;
+# stop on any failure, or they embed stale families
+bin/pf2_run_monster_families.sh || exit 1
+test ! -e bin/errors.pf2.monster_family.log || exit 1
+# then the dependents in parallel
 bin/pf2_run_creatures.sh &
 bin/pf2_run_npcs.sh &
 bin/pf2_run_monster_templates.sh &
@@ -135,8 +144,11 @@ If you change the enrichment regex patterns or add new extractors:
 ```bash
 # Bump ENRICHMENT_VERSION in pfsrd2/enrichment/regex_extractor.py
 # Then re-run parsers — inline enrichment will re-enrich with new patterns
-# families first: it reloads pfsrd2.db's monster_families, which creatures and NPCs embed
-bin/pf2_run_monster_families.sh
+# families first: it reloads pfsrd2.db's monster_families, which creatures and NPCs embed;
+# stop on any failure, or they embed stale families
+bin/pf2_run_monster_families.sh || exit 1
+test ! -e bin/errors.pf2.monster_family.log || exit 1
+# then the dependents in parallel
 bin/pf2_run_creatures.sh &
 bin/pf2_run_npcs.sh &
 bin/pf2_run_monster_templates.sh &
@@ -156,10 +168,10 @@ Valid categories: `offensive`, `automatic`, `reactive`, `interaction`, `special_
 
 ## Partial Rebuilds
 
-When only one content type changed (e.g., fixed family parser):
+When only families or templates changed (e.g., fixed family parser):
 
 ```bash
-# 1. Delete just that type's enrichment records
+# 1. Delete the family and template enrichment records
 python3 -c "
 from pfsrd2.sql.enrichment import get_enrichment_db_connection
 conn = get_enrichment_db_connection()
@@ -171,8 +183,9 @@ print(f'Deleted {curs.rowcount} records')
 conn.close()
 "
 
-# 2. Re-run just that parser (inline enrichment handles regex)
+# 2. Re-run both, as step 1 deleted both types' records (inline enrichment handles regex)
 bin/pf2_run_monster_families.sh
+bin/pf2_run_monster_templates.sh
 
 # 3. Re-classify (fast — LLM calls are cached)
 bin/pf2_enrich_abilities --uma
@@ -180,8 +193,14 @@ bin/pf2_enrich_abilities --classify
 bin/pf2_enrich_abilities --llm-classify
 bin/pf2_enrich_changes
 
-# 4. Re-run parser to merge classification + LLM enrichment
-bin/pf2_run_monster_families.sh
+# 4. Re-run them to merge classification + LLM enrichment, then creatures and
+#    NPCs, which embed families
+bin/pf2_run_monster_families.sh || exit 1
+test ! -e bin/errors.pf2.monster_family.log || exit 1
+bin/pf2_run_creatures.sh &
+bin/pf2_run_npcs.sh &
+bin/pf2_run_monster_templates.sh &
+wait
 ```
 
 ## Monitoring

@@ -82,7 +82,7 @@ After seeing the distribution, use `--value` to find files containing a specific
 1. Run cardinality analysis on a field
 2. Look for similar values that should be the same (e.g., `-` vs `—`, `varies by weapon` vs `- varies by weapon`)
 3. Use `--value` to get file lists for each variant
-4. Fix the inconsistent files
+4. Fix the parser or source HTML that produced them and re-run it (never hand-edit pfsrd2-data)
 
 ```bash
 # Step 1: See distribution
