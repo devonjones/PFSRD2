@@ -89,11 +89,11 @@ One row type serves both the report and any later in-record use: `{game-id, path
 - **Determinism is tested:** two runs over the same inputs give identical output and an identical report.
 - **Corpus records already in pfsrd2-data** (e.g. 51 in monsters/feybound) move to pfsrd2-data-corpus. Where a reconciled path differs, it is a removal from pfsrd2-data and waits for phase 2 (pfsrd2-hnky).
 - **Failure cases are tested,** one each: an unpaired corpus record, a stale ruling, an unused ruling and an unknown errata form; and, for both the pair set and the report, one new entry and one lost entry. Each must fail the run.
-- **Acceptance test: the held Feybound overlap (50 pairs + 5031).** The first implementation PR checks in its inputs privately (both sides' JSON for the 51 records, as of pfsrd2-data 0e10396 and a parse of pfsrd2-web at the merged Web #82/#83). Reconcile's own comparison is checked against 9orl's `rows.json`. Its rows use AoN ids and compare.py's own locations, with one-sided rows naming the element in the value, so the PR translates them into report rows (`game-id`, path including the element name) and checks that translation in as the first fixture. 9orl's `compare.py` dropped links, so link rows (at most one per field, rule 4) are new. The test passes when:
+- **Acceptance test: the held Feybound overlap (50 pairs + 5031).** The first implementation PR checks in its inputs privately (both sides' JSON for the 51 records, as of pfsrd2-data 0e10396 and a parse of pfsrd2-web at the merged Web #82/#83). Reconcile's own comparison is checked against 9orl's `rows.json` (754 rows). Its rows are per leaf field, keyed by AoN id and compare.py's own locations, so they don't line up one-for-one with report rows; the PR defines the mapping and checks it in as the first fixture. 9orl's `compare.py` dropped links, so link rows (at most one per field, rule 4) are new. The test passes when:
   - the pairing check passes;
-  - each of the 754 translated rows matches exactly one report row, one to one, or is listed in the PR as fixed since (Web #82, wk2s fixes) or removed by normalisation;
+  - every `rows.json` row is covered by a report row, or is listed in the PR as fixed since (Web #82, wk2s fixes) or removed by normalisation, and every report row is either covered by the fixture or new (links, rule 4);
   - every row is classed by a ruling or a pattern (a hand decision is written as a ruling), and the set is checked in. No row is left `unknown` without a hand review.
-  `rows.json` is at `~/.cache/9orl-orphne/diff` on ares, as noted on the bead, with the scripts and `REPORT.md` that made it. Only its translation moves into the reconcile tests, privately.
+  `rows.json` is at `~/.cache/9orl-orphne/diff` on ares, as noted on the bead, with the scripts and `REPORT.md` that made it. Only the mapped fixture moves into the reconcile tests, privately.
 
 ## 6. Order
 
