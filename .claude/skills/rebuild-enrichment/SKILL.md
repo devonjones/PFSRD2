@@ -42,10 +42,11 @@ When clearing files by glob, use `find <dir> -name '<glob>' -delete`, not `rm <g
 First parser run inserts raw ability records and creature links. Use `--no-enrich` to skip inline regex enrichment — classification needs creature links first.
 
 ```bash
-# Run in parallel — WAL mode handles concurrent writes
+# Dependents in parallel — WAL mode handles concurrent writes
+# families first: it reloads pfsrd2.db's monster_families, which creatures and NPCs embed
+bin/pf2_run_monster_families.sh --no-enrich
 bin/pf2_run_creatures.sh --no-enrich &
 bin/pf2_run_npcs.sh --no-enrich &
-bin/pf2_run_monster_families.sh --no-enrich &
 bin/pf2_run_monster_templates.sh --no-enrich &
 wait
 ```
@@ -90,9 +91,10 @@ bin/pf2_seed_change_overrides
 Inline enrichment handles regex enrichment automatically. This run merges classification, UMA, and LLM enrichment from the DB plus self-enriches any remaining gaps.
 
 ```bash
+# families first: it reloads pfsrd2.db's monster_families, which creatures and NPCs embed
+bin/pf2_run_monster_families.sh
 bin/pf2_run_creatures.sh &
 bin/pf2_run_npcs.sh &
-bin/pf2_run_monster_families.sh &
 bin/pf2_run_monster_templates.sh &
 wait
 ```
@@ -133,9 +135,10 @@ If you change the enrichment regex patterns or add new extractors:
 ```bash
 # Bump ENRICHMENT_VERSION in pfsrd2/enrichment/regex_extractor.py
 # Then re-run parsers — inline enrichment will re-enrich with new patterns
+# families first: it reloads pfsrd2.db's monster_families, which creatures and NPCs embed
+bin/pf2_run_monster_families.sh
 bin/pf2_run_creatures.sh &
 bin/pf2_run_npcs.sh &
-bin/pf2_run_monster_families.sh &
 bin/pf2_run_monster_templates.sh &
 wait
 ```
