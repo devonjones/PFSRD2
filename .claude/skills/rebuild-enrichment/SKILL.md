@@ -16,6 +16,10 @@ Parsers now run regex enrichment **inline** during their enrichment pass. When a
 - **From-scratch rebuilds** use `--no-enrich` on the first parser run (to avoid enriching before classification), then run `pf2_enrich_abilities --all` for classification and LLM tiers, then re-run parsers (which self-enrich via inline).
 - **The parser→enrich→parser cycle is eliminated** for normal development. Parser changes that affect ability text no longer require a separate enrichment run — the parser self-enriches the new records.
 
+## Live Stores
+
+Every command in this skill reads or writes the live stores under `~/.pfsrd2`, which scripts open only with `PFSRD2_LIVE_STORES=1` set (`PFSRD2-Parser/docs/enrichment-process.md`). An export does not outlive its shell, so each block below starts with one. Back up `~/.pfsrd2` before a rebuild.
+
 ## Full Rebuild From Scratch
 
 **Parallel execution is safe once the DB schema exists.** The enrichment DB uses WAL mode with a 30-second busy timeout, so concurrent writers wait instead of failing. But parallel parsers racing to create a *fresh* `enrichment.db` fail with `table change_records already exists` (PFSRD2-Parser-0da5), so create the schema serially first.
@@ -23,8 +27,6 @@ Parsers now run regex enrichment **inline** during their enrichment pass. When a
 Run every command from `PFSRD2-Parser/`: pyenv picks the interpreter from its `.python-version`, and the wrong CWD gets the wrong Python.
 
 Write logs to disk, not `/tmp`: `/tmp` is RAM-backed.
-
-Every command here writes the live stores under `~/.pfsrd2`, which scripts open only with `PFSRD2_LIVE_STORES=1` set (`PFSRD2-Parser/docs/enrichment-process.md`). An export does not outlive its shell, so start each block you run with `export PFSRD2_LIVE_STORES=1`. Back up `~/.pfsrd2` before step 0.
 
 ```bash
 cd /home/devon/MasterworkTools/pfsrd2/PFSRD2-Parser
@@ -46,15 +48,17 @@ When clearing files by glob, use `find <dir> -name '<glob>' -delete`, not `rm <g
 First parser run inserts raw ability records and creature links. Use `--no-enrich` to skip inline regex enrichment — classification needs creature links first.
 
 ```bash
+export PFSRD2_LIVE_STORES=1
 # families first: it reloads pfsrd2.db's monster_families, which creatures and NPCs embed;
-# stop on any failure, or they embed stale families
+# stop if it fails, or they embed stale families
 bin/pf2_run_monster_families.sh --no-enrich || exit 1
 test ! -e bin/errors.pf2.monster_family.log || exit 1
-# then the dependents in parallel: WAL mode handles concurrent writes
+# WAL mode handles concurrent writes
 bin/pf2_run_creatures.sh --no-enrich &
 bin/pf2_run_npcs.sh --no-enrich &
 bin/pf2_run_monster_templates.sh --no-enrich &
 wait
+for log in creatures npc monster_template; do test ! -e bin/errors.pf2.$log.log || exit 1; done
 ```
 
 After this:
@@ -65,6 +69,7 @@ After this:
 ### Phase 2: Classify and enrich abilities
 
 ```bash
+export PFSRD2_LIVE_STORES=1
 # Run everything: UMA + classify + LLM classify + regex + all LLM types
 bin/pf2_enrich_abilities --all
 ```
@@ -73,6 +78,7 @@ This runs: UMA detection → deterministic + creature data classification → LL
 
 Individual steps can still be run separately if needed:
 ```bash
+export PFSRD2_LIVE_STORES=1
 bin/pf2_enrich_abilities --uma            # UMA detection only
 bin/pf2_enrich_abilities --classify       # Deterministic + creature data
 bin/pf2_enrich_abilities --llm-classify   # LLM classification only
@@ -83,6 +89,7 @@ bin/pf2_enrich_abilities --llm damage     # Single LLM type
 ### Phase 3: Enrich changes
 
 ```bash
+export PFSRD2_LIVE_STORES=1
 bin/pf2_enrich_changes
 # LLM change enrichment if needed (check --stats for unenriched)
 
@@ -97,15 +104,16 @@ bin/pf2_seed_change_overrides
 Inline enrichment handles regex enrichment automatically. This run merges classification, UMA, and LLM enrichment from the DB plus self-enriches any remaining gaps.
 
 ```bash
+export PFSRD2_LIVE_STORES=1
 # families first: it reloads pfsrd2.db's monster_families, which creatures and NPCs embed;
-# stop on any failure, or they embed stale families
+# stop if it fails, or they embed stale families
 bin/pf2_run_monster_families.sh || exit 1
 test ! -e bin/errors.pf2.monster_family.log || exit 1
-# then the dependents in parallel
 bin/pf2_run_creatures.sh &
 bin/pf2_run_npcs.sh &
 bin/pf2_run_monster_templates.sh &
 wait
+for log in creatures npc monster_template; do test ! -e bin/errors.pf2.$log.log || exit 1; done
 ```
 
 Now the JSON output has:
@@ -117,6 +125,7 @@ Now the JSON output has:
 ### Phase 5: Verify
 
 ```bash
+export PFSRD2_LIVE_STORES=1
 # Check for parser errors — zero errors required
 ls bin/errors.pf2.creatures.log      # Should not exist
 ls bin/errors.pf2.npc.log
@@ -134,25 +143,28 @@ bin/pf2_enrich_changes --stats
 After parser code changes, just run the affected parsers. Inline enrichment handles everything:
 
 ```bash
+export PFSRD2_LIVE_STORES=1
 # Parser change affecting creatures
 bin/pf2_run_creatures.sh
+test ! -e bin/errors.pf2.creatures.log || exit 1
 # Done — enrichment is applied inline. No separate enrichment step needed.
 ```
 
 If you change the enrichment regex patterns or add new extractors:
 
 ```bash
+export PFSRD2_LIVE_STORES=1
 # Bump ENRICHMENT_VERSION in pfsrd2/enrichment/regex_extractor.py
 # Then re-run parsers — inline enrichment will re-enrich with new patterns
 # families first: it reloads pfsrd2.db's monster_families, which creatures and NPCs embed;
-# stop on any failure, or they embed stale families
+# stop if it fails, or they embed stale families
 bin/pf2_run_monster_families.sh || exit 1
 test ! -e bin/errors.pf2.monster_family.log || exit 1
-# then the dependents in parallel
 bin/pf2_run_creatures.sh &
 bin/pf2_run_npcs.sh &
 bin/pf2_run_monster_templates.sh &
 wait
+for log in creatures npc monster_template; do test ! -e bin/errors.pf2.$log.log || exit 1; done
 ```
 
 ## Classification Rules
@@ -171,6 +183,7 @@ Valid categories: `offensive`, `automatic`, `reactive`, `interaction`, `special_
 When only families or templates changed (e.g., fixed family parser):
 
 ```bash
+export PFSRD2_LIVE_STORES=1
 # 1. Delete the family and template enrichment records
 python3 -c "
 from pfsrd2.sql.enrichment import get_enrichment_db_connection
@@ -201,11 +214,13 @@ bin/pf2_run_creatures.sh &
 bin/pf2_run_npcs.sh &
 bin/pf2_run_monster_templates.sh &
 wait
+for log in creatures npc monster_template; do test ! -e bin/errors.pf2.$log.log || exit 1; done
 ```
 
 ## Monitoring
 
 ```bash
+export PFSRD2_LIVE_STORES=1
 bin/pf2_enrich_abilities --stats           # ability enrichment counts
 bin/pf2_enrich_abilities --classify-stats  # category breakdown
 bin/pf2_enrich_changes --stats             # change enrichment counts
