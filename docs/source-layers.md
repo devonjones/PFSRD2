@@ -49,7 +49,7 @@ So reconcile pairs by game-id and nothing else. Its pairing check is new, small 
 
 ## 2. Reconcile rules: which value wins
 
-Applied per field of a paired record, in this order; the first rule that applies decides:
+Applied per field of a paired record, except links rows (below), in this order; the first rule that applies decides:
 
 1. **A ruling in the ledger** for this record and path.
    - Its shape: the existing corpus_divergences entry fields (`id`, `book`, `creature`, `evidence`) plus `game-id` (the record it applies to; `creature` stays as a readable label), `path` (row syntax), `aon` and `corpus` as the parsed JSON values it was written against, `chosen` (`aon` or `corpus`) and `class`.
@@ -63,13 +63,13 @@ Applied per field of a paired record, in this order; the first rule that applies
    - "unknown: no PDF date" is not an accepted form (Devon, 2026-12-24). Neither side wins by default: the book fails until its level is recorded. The corpus lane settles the 7 levels by checking AoN and Paizo errata entries against our text, as it did for PZO12010.
 6. **Otherwise print wins** (Devon 2026-12-22: "when in doubt, we want to be accurate with the book ahead of AoN").
 
-**Links follow their text.** The corpus also carries links, saving throws and damage; saves and damage are compared like any other field. A field's links are compared as one value (its list of link targets) at path `<field>.links`, not key by key, and a difference is a reported, ratcheted row. The published links are those of the published text; when the text has no row, AoN's links are published unless a ruling says otherwise. A corpus link's target is already an AoN target, because the converter resolves its targets against AoN.
+**Links follow their text.** The corpus also carries links, saving throws and damage; saves and damage are compared like any other field. A field's links are compared as one value (its list of link targets) at path `<field>.links`, not key by key, and a difference is a reported, ratcheted row. Links rows are not decided by rules 1–6, and always have `rule: null`. When the field's text has a row, the links row takes `chosen`, `class` and `ruling` from it, and a `.links` ruling is not allowed. When the text has no row, a `.links` ruling decides `chosen` and `class`; without one, `chosen` is `corpus` if a pattern classes the row `aon_error`, otherwise `aon`. A corpus link's target is already an AoN target, because the converter resolves its targets against AoN.
 
 **Every difference left after normalisation (below) is a report row; nothing is resolved silently.** That includes a field present on one side only: AoN filling content the converter dropped (e.g. Feybound's missing Cantrips lists) is a row, not a quiet merge.
 
 One row type serves both the report and any later in-record use: `{game-id, path, aon, corpus, chosen, rule, ruling, class}`.
 - `aon` and `corpus` are `null` when absent.
-- `chosen` is `aon` or `corpus`. `rule` is the number (1–6) of the rule that decided it; `ruling` is the ledger id when the rule is 1 and `null` otherwise.
+- `chosen` is `aon` or `corpus`. `rule` is 1–6, or `null` for a links row. `ruling` is the ledger id when a ruling decided the row, or the text row it follows; otherwise `null`.
 - `path` names list elements by name and occurrence, not by index, e.g. `defense.automatic_abilities[Wild Gaze].text` or `offense.offensive_actions[Melee#2]`, because abilities and spells reorder and names repeat. Elements pair by name after normalisation. An element with no partner is a one-sided row under its own side's name (AoN 5080 `FFocus Gaze` vs corpus `Focus Gaze` gives two rows; classed `aon_error`, rule 2 keeps only `Focus Gaze`).
 - `class` is one of `converter_bug | aon_error | real_difference | unknown`. Rulings and known patterns set it; a row neither labels is `unknown`, and a book with any `unknown` row fails.
 - **Ratchet:** each book's whole report is checked in (in pfsrd2-data-corpus, section 4) as `(game-id, path, aon, corpus, chosen, class)` tuples. A run whose set differs from it in either direction fails the book; a fix that removes rows re-checks the set in with the fix. Rulings and patterns label rows, and through rule 2 a label can decide a value, but none can remove a row or hide a change. This is how a converter regression surfaces.
@@ -77,8 +77,8 @@ One row type serves both the report and any later in-record use: `{game-id, path
 **Normalisation is for comparison only** and is a closed list: curly versus straight quotes, and en-dash, minus and hyphen. All 53 punctuation rows in the Feybound data are one of these. Values equal after normalisation are not a dispute and get no row; AoN's text is published, so existing records don't churn from straight to curly quotes. Otherwise the published value is the winning source's text, unnormalised.
 
 **Failure handling** (principles; the detail is in pfsrd2-l6kg.1):
-- **Bad inputs: the run writes nothing.** Before anything else, reconcile checks its inputs: both source repos are present as git checkouts, the checked-in reports and record sets match HEAD, and the ledger and `printings.tsv` parse.
-- **Only reconciled books are checked.** A reconciled book has a corpus record or checked-in files; a book with AoN records only passes through unchanged (section 5).
+- **Bad inputs: the run writes nothing.** Before anything else, reconcile checks its inputs: both source repos are present as git checkouts and, after a fetch, each one's HEAD contains its origin/main (a failed fetch is a bad input), the checked-in reports and record sets match HEAD, and the ledger and `printings.tsv` parse.
+- **Only reconciled books are checked.** A reconciled book has a corpus record, checked-in files, or a ruling; a book with AoN records only passes through unchanged (section 5).
 - **A failed check withholds its whole book.** Its previous output in pfsrd2-data stays and nothing is removed; other books are still written; the run exits non-zero and names each failed book and why. This per-book scope refines Devon's "fails the run" (Answers, item 1).
 - **The checks:**
   - pairing: every corpus record is paired or unmatched (section 1);
