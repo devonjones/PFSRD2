@@ -37,7 +37,7 @@ What exists, and stays:
 So reconcile pairs by game-id and nothing else. Its pairing check is new, small and reads the two source layers, never pfsrd2-data:
 - every corpus record must have an AoN record with the same game-id (after resolving `game_id_aliases.json`), or an `identity.unmatched` entry;
 - anything else fails the run, including a corpus record that only shares a name and level with an AoN record;
-- the set of paired game-ids per book is checked in, and a run that loses a pair fails. Without that, a corpus record that vanishes would leave its AoN twin to pass through as single-source.
+- the set of paired game-ids per book is checked in, and a run whose set differs from it fails. Without that, a corpus record that vanishes would leave its AoN twin to pass through as single-source.
 
 `is_miss` cannot be this check. It was written for today's overwrite model: it passes a block already published as corpus-only, and a same-name, same-level reprint, because `convert_book` vetted both before writing to pfsrd2-data. It keeps its job, which is generating aliases.
 
@@ -64,9 +64,9 @@ Applied per field of a paired record:
 One row type serves both the report and any later in-record use: `{game-id, path, aon, corpus, chosen, rule, ruling, class}`.
 - `aon` and `corpus` are `null` when absent.
 - `chosen` is `aon` or `corpus`. `rule` is 1–5; `ruling` is the ledger id when the rule is 1 and `null` otherwise.
-- `path` names list elements by name and occurrence, not by index, e.g. `defense.automatic_abilities[Wild Gaze].text` or `offense.offensive_actions[Melee#2]`, because abilities and spells reorder and names repeat. Elements pair by name after normalisation. An element with no partner is a one-sided row under its own side's name, so a name dispute (AoN 5080 `FFocus Gaze` vs corpus `Focus Gaze`) shows as two rows until a ruling joins them.
+- `path` names list elements by name and occurrence, not by index, e.g. `defense.automatic_abilities[Wild Gaze].text` or `offense.offensive_actions[Melee#2]`, because abilities and spells reorder and names repeat. Elements pair by name after normalisation. An element with no partner is a one-sided row under its own side's name (AoN 5080 `FFocus Gaze` vs corpus `Focus Gaze` gives two rows).
 - `class` is one of `converter_bug | aon_error | real_difference | unknown`. Rulings and known patterns set it.
-- **Ratchet:** each book's whole report is checked in as `(game-id, path, aon, corpus, class)` tuples. A run that produces a tuple not in the set fails, even if it also removes one. Rulings and patterns only label rows; they can't hide a new one. This is how a converter regression surfaces.
+- **Ratchet:** each book's whole report is checked in as `(game-id, path, aon, corpus, chosen, class)` tuples. A run whose set differs from it in either direction fails; a fix that removes rows re-checks the set in with the fix. Rulings and patterns only label rows; they can't hide a change. This is how a converter regression surfaces.
 
 **Normalisation is for comparison only** and is a closed list: curly versus straight quotes, and en-dash, minus and hyphen. All 53 punctuation rows in the Feybound data are one of these. The published value is the winning source's text, unnormalised.
 
@@ -88,11 +88,11 @@ One row type serves both the report and any later in-record use: `{game-id, path
 - **Single-source records pass through unchanged**, and that is tested: output equals input, byte for byte. Most of pfsrd2-data today is AoN-only.
 - **Determinism is tested:** two runs over the same inputs give identical output and an identical report.
 - **Corpus records already in pfsrd2-data** (e.g. 51 in monsters/feybound) move to pfsrd2-data-corpus. Where a reconciled path differs, it is a removal from pfsrd2-data and waits for phase 2 (pfsrd2-hnky).
-- **Failure cases are tested,** one each: an unpaired corpus record, a lost pair, a stale ruling, an unused ruling, an unknown errata form, and a new report tuple. Each must fail the run.
-- **Acceptance test: the held Feybound overlap (50 pairs + 5031).** The first implementation PR checks in its inputs privately (both sides' JSON for the 51 records, as of pfsrd2-data 0e10396 and a parse of pfsrd2-web at the merged Web #82/#83). It also ports 9orl's `compare.py`, without its `NOISE` list, which drops links: so its 754 rows plus new link rows form the first fixture. The test passes when:
+- **Failure cases are tested,** one each: an unpaired corpus record, a changed pair set, a stale ruling, an unused ruling, an unknown errata form, and a new report tuple. Each must fail the run.
+- **Acceptance test: the held Feybound overlap (50 pairs + 5031).** The first implementation PR checks in its inputs privately (both sides' JSON for the 51 records, as of pfsrd2-data 0e10396 and a parse of pfsrd2-web at the merged Web #82/#83). It also ports 9orl's `compare.py`. Its `NOISE` list drops links; the port instead compares each field's links as one value (its list of link targets), not key by key, so a field gains at most one link row. The 754 rows plus those link rows form the first fixture. The test passes when:
   - the pairing check passes;
   - each of the 754 rows maps by `(game-id, path)` to a report row, or is listed in the PR as fixed since (Web #82, wk2s fixes) or removed by normalisation;
-  - every row in the report was reviewed and its tuple checked in by hand.
+  - every row is classed by a ruling, a pattern or by hand, and the set is checked in. No row is left `unknown` without a hand review.
   The comparison (`REPORT.md`, `rows.json`, `compare.py`) is at `~/.cache/9orl-orphne/diff` on ares, as noted on the bead. It moves into the reconcile tests, privately.
 
 ## 6. Order
