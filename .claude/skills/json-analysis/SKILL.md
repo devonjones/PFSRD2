@@ -82,7 +82,7 @@ After seeing the distribution, use `--value` to find files containing a specific
 1. Run cardinality analysis on a field
 2. Look for similar values that should be the same (e.g., `-` vs `—`, `varies by weapon` vs `- varies by weapon`)
 3. Use `--value` to get file lists for each variant
-4. Fix the inconsistent files
+4. Fix the parser or source HTML that produced them and re-run it (never hand-edit pfsrd2-data)
 
 ```bash
 # Step 1: See distribution
@@ -113,7 +113,7 @@ When a file has multiple independent changes (hunks), use hunk mode to match per
 # e.g., 1 access hunk + 4 usage hunks
 ../PFSRD2-Parser/bin/git_diff_filter --hunk -2 +10 access:5 --hunk -1 +5 usage:3 --hunk-count 5
 
-# Stage them
+# Stage them, only when the user asks: they review and stage pfsrd2-data changes themselves
 ../PFSRD2-Parser/bin/git_diff_filter --hunk -1 +5 usage:3 --hunk-count 4 | xargs git add
 ```
 
