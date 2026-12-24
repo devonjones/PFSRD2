@@ -1,3 +1,8 @@
+---
+name: json-analysis
+description: "Use this skill when analyzing JSON data structure, finding test cases, or investigating field value inconsistencies in the PFSRD2 data files."
+---
+
 # JSON Analysis Tools
 
 Use this skill when analyzing JSON data structure, finding test cases, or investigating field value inconsistencies in the PFSRD2 data files.
