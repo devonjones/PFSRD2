@@ -111,6 +111,13 @@ Each of the three main directories is its own git repository:
 - `pfsrd2-data/` - Track JSON output changes
 - `pfsrd2-web/` - Track HTML source changes
 
+Two more checkouts hold the source layers that reconcile reads (`docs/source-layers.md`):
+
+- `pfsrd2-data-aon/` - The AoN parsers' JSON output
+- `pfsrd2-data-corpus/` - The corpus converter's JSON output, plus each reconciled book's report and record set
+
+Both are private. Agents commit to them only on the PM's or Devon's OK.
+
 When making a fix:
 1. Commit HTML changes to `pfsrd2-web` if fixing HTML
 2. Commit code changes to `PFSRD2-Parser` if fixing parsers
