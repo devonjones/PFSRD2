@@ -111,7 +111,7 @@ Each of the three main directories is its own git repository:
 - `pfsrd2-data/` - Track JSON output changes
 - `pfsrd2-web/` - Track HTML source changes
 
-Two more checkouts hold the source layers that reconcile reads (`docs/source-layers.md`):
+Two more checkouts will hold the source layers that reconcile reads (`docs/source-layers.md`). They are being wired now (pfsrd2-l6kg.1): until that lands, the parsers still write pfsrd2-data and there is no reconcile step.
 
 - `pfsrd2-data-aon/` - The AoN parsers' JSON output
 - `pfsrd2-data-corpus/` - The corpus converter's JSON output, plus each reconciled book's report and record set
@@ -176,7 +176,7 @@ Choose by what the issue is about, not by where your shell happens to be.
 - **`PFSRD2-Parser/.beads/` — prefix `PFSRD2-Parser`.** Parser, pfsrd2-data and
   pfsrd2-web work. Run `bd` from inside `PFSRD2-Parser/`.
 
-pfsrd2-data, pfsrd2-web and the pfsrd2-corpus checkouts each carry an untracked
+pfsrd2-data, pfsrd2-data-aon, pfsrd2-data-corpus, pfsrd2-web and the pfsrd2-corpus checkouts each carry an untracked
 `.beads/redirect` (excluded in `.git/info/exclude`) that points `bd` at the right
 store, so `bd` works from inside them. A fresh clone lacks it; run `bd where` to check.
 
