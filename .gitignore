@@ -13,3 +13,6 @@ pfsrd2-web.download.*.gz
 
 # Beads / Dolt files (added by bd init)
 .beads-credential-key
+
+# Issues sync through the Dolt remote, never through this repo.
+.beads/issues.jsonl
